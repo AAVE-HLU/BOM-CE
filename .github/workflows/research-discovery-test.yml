@@ -1,0 +1,12 @@
+name: Research discovery prototype
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Discover research candidates
+        run: python research/discover.py
