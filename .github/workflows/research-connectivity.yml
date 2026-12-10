@@ -1,0 +1,43 @@
+name: Research connectivity check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check public research sources
+        shell: bash
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, html.parser, sys
+          sources = {
+              "Veeva AI product page": "https://www.veeva.com/products/ai-for-promomats/",
+              "FDA AI guidance": "https://www.fda.gov/regulatory-information/search-fda-guidance-documents/considerations-use-artificial-intelligence-support-regulatory-decision-making-drug-and-biological",
+              "PubMed": "https://pubmed.ncbi.nlm.nih.gov/43101336/",
+          }
+          class TextExtractor(html.parser.HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.parts=[]; self.suppressed=0
+              def handle_starttag(self, tag, attrs):
+                  if tag in ("script", "style", "noscript"): self.suppressed += 1
+              def handle_endtag(self, tag):
+                  if tag in ("script", "style", "noscript") and self.suppressed: self.suppressed -= 1
+              def handle_data(self, data):
+                  if not self.suppressed: self.parts.append(data)
+          ok=0
+          for name, url in sources.items():
+              try:
+                  request=urllib.request.Request(url,headers={"User-Agent":"ResearchConnectivityCheck/1.0"})
+                  with urllib.request.urlopen(request,timeout=20) as response:
+                      data=response.read(1500000).decode("utf-8","replace")
+                      parser=TextExtractor(); parser.feed(data)
+                      words=len(" ".join(parser.parts).split())
+                      print(f"{name}: HTTP {response.status}, {words} extractable words")
+                      ok += words > 100
+              except Exception as exc:
+                  print(f"{name}: unavailable ({type(exc).__name__})")
+          print(f"Sources with substantial page text: {ok}/{len(sources)}")
+          if ok < 2: sys.exit(1)
+          PY
